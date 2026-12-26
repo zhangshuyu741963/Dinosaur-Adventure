@@ -1,0 +1,3 @@
+# The Genshin UGC port is a secondary vendored component; keep C++ as the repository's primary language.
+genshin_ugc/** linguist-vendored=true linguist-detectable=false
+genshin_ugc/**/*.lua linguist-generated=true

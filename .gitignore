@@ -1,0 +1,45 @@
+# Build outputs & sanitizers
+build/
+build_asan/
+out/
+CMakeUserPresets.json
+
+# Portable release archives (upload via GitHub Releases, do not commit to git!)
+release/
+*.zip
+*.7z
+
+# Binaries, objects, debug symbols & logs
+*.exe
+*.dll
+*.lib
+*.obj
+*.o
+*.pdb
+*.ilk
+*.exp
+*.log
+dino_save.dat
+dino_save.dat.bak
+dino_save.dat.tmp
+dino_log.txt
+
+# Local review / draft folders, internal UGC guides & office documents
+成品/
+源文件/
+.workbuddy/
+Bug审查报告-*.md
+genshin_ugc/*.md
+!genshin_ugc/README.md
+*.docx
+*.doc
+*.pdf
+
+# IDE / Editor metadata
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db

@@ -1,0 +1,143 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ugc-check:
+    name: Genshin UGC bundle check
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Verify generated Lua bundle
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\genshin_ugc\build_ugc.ps1 -VerifyOnly
+
+  desktop-windows:
+    name: Windows x64 (MSVC)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build and run full verification suite
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+
+  windows-clangcl:
+    name: Windows x64 (Clang-CL)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up MSVC environment for clang-cl
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Configure, build and test with Visual Studio LLVM
+        shell: pwsh
+        run: |
+          $clangDir = $env:llvmX64
+          if (-not $clangDir -or -not (Test-Path (Join-Path $clangDir 'clang-cl.exe'))) {
+            throw "Visual Studio's bundled clang-cl.exe was not found in llvmX64."
+          }
+          $env:PATH = "$clangDir;$env:PATH"
+          clang-cl --version
+          cmake -S . -B build-clangcl -G Ninja `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DCMAKE_CXX_COMPILER=clang-cl
+          cmake --build build-clangcl --parallel
+          ctest --test-dir build-clangcl --output-on-failure
+
+  windows-mingw:
+    name: Windows x64 (MinGW-GCC)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up MinGW-w64 UCRT64 toolchain
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+
+      - name: Show compiler version
+        shell: msys2 {0}
+        run: g++ --version
+
+      - name: Configure, build and test
+        shell: msys2 {0}
+        run: |
+          cmake -S . -B build-mingw -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-mingw --parallel
+          ctest --test-dir build-mingw --output-on-failure
+
+  linux:
+    name: Linux (${{ matrix.compiler.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler:
+          - name: GCC
+            cc: gcc
+            cxx: g++
+          - name: Clang
+            cc: clang
+            cxx: clang++
+    env:
+      CC: ${{ matrix.compiler.cc }}
+      CXX: ${{ matrix.compiler.cxx }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Show compiler version
+        run: ${{ matrix.compiler.cxx }} --version
+
+      - name: Configure, build and test
+        run: |
+          cmake -S . -B build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-linux --parallel
+          ctest --test-dir build-linux --output-on-failure
+
+  macos:
+    name: macOS (Apple Clang)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Show compiler version
+        run: clang++ --version
+
+      - name: Configure, build and test
+        run: |
+          cmake -S . -B build-macos -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-macos --parallel
+          ctest --test-dir build-macos --output-on-failure
